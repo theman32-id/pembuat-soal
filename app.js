@@ -192,7 +192,7 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const pill = document.getElementById('saved-pill');
-    if (pill) pill.textContent = '● Tersimpan di perangkat';
+    if (pill) pill.textContent = '● Tersimpan otomatis';
   } catch (e) {
     const pill = document.getElementById('saved-pill');
     if (pill) pill.textContent = '⚠ Penyimpanan penuh';
@@ -896,7 +896,29 @@ function buildDocxBytes(exam, kop, variant, mode) {
 }
 
 /* ---------------- Antarmuka ---------------- */
-let currentView = 'ujian';
+/* Ikon garis sederhana, gaya sama dengan versi Muse. */
+const ICON_PATHS = {
+  dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+  bank: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  ujian: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  kop: '<path d="M3 21h18"/><path d="M5 21V8l7-5 7 5v13"/><path d="M9 21v-6h6v6"/><path d="M12 8h.01"/>',
+  paket: '<path d="M16 3h5v5"/><path d="M4 20L21 3"/><path d="M21 16v5h-5"/><path d="M15 15l6 6"/><path d="M4 4l5 5"/>',
+  pengaturan: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h.01a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h.01a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.01a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/>',
+  printer: '<path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
+  doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/>',
+};
+function icon(name, size) {
+  return (
+    '<svg class="svg-ico" width="' + (size || 22) + '" height="' + (size || 22) +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    (ICON_PATHS[name] || '') + '</svg>'
+  );
+}
+
+let currentView = 'dashboard';
+let previewZoom = 100;
 let expandedQid = null;
 let packageCount = 4;
 let packageSeed = Math.floor(Math.random() * 1e9);
@@ -906,11 +928,12 @@ let bankFilter = {mapel: '', kelas: '', semester: '', tipe: ''};
 let bankSelected = new Set();
 
 const NAV = [
-  {id: 'ujian', label: 'Buat Ujian', icon: '📝'},
-  {id: 'bank', label: 'Bank Soal', icon: '🗂️'},
-  {id: 'kop', label: 'Kop Sekolah', icon: '🏫'},
-  {id: 'paket', label: 'Paket Acak', icon: '🔀'},
-  {id: 'pengaturan', label: 'Pengaturan', icon: '⚙️'},
+  {id: 'dashboard', label: 'Dashboard', short: 'Dashboard', icon: 'dashboard'},
+  {id: 'bank', label: 'Bank Soal', short: 'Bank Soal', icon: 'bank'},
+  {id: 'ujian', label: 'Buat Ujian', short: 'Buat Ujian', icon: 'ujian'},
+  {id: 'kop', label: 'Kop Sekolah', short: 'Kop', icon: 'kop'},
+  {id: 'paket', label: 'Paket Acak', short: 'Paket', icon: 'paket'},
+  {id: 'pengaturan', label: 'Pengaturan', short: 'Lainnya', icon: 'pengaturan'},
 ];
 
 function toast(message) {
@@ -932,25 +955,28 @@ function render() {
   app.innerHTML =
     '<div class="layout">' +
     '<aside class="sidebar">' +
-    '<div class="brand"><div class="brand-logo">✓</div><div>' +
+    '<div class="brand"><div class="brand-logo">' + icon('doc', 27) + '</div><div>' +
     '<div class="brand-name">Pembuat <span>Soal</span></div>' +
     '<div class="brand-sub">Ujian Lebih Cepat</div></div></div>' +
     NAV.map(
       (n) =>
         '<button class="nav-btn' + (currentView === n.id ? ' active' : '') +
-        '" data-action="nav" data-view="' + n.id + '"><span class="ico">' + n.icon +
+        '" data-action="nav" data-view="' + n.id + '"><span class="ico">' + icon(n.icon, 23) +
         '</span>' + n.label + '</button>'
     ).join('') +
-    '<div class="sidebar-foot">🔒 Data Anda tersimpan hanya di perangkat ini. Tidak ada akun, tidak dikirim ke server.</div>' +
+    '<div class="sidebar-foot">' +
+    '<div class="foot-title">' + icon('printer', 21) + ' Siap mencetak?</div>' +
+    '<p>Lembar soal, kunci jawaban, dan paket acak siap dicetak kapan saja.</p>' +
+    '<button class="btn foot-btn" data-action="nav" data-view="ujian">Buat Ujian &rarr;</button>' +
+    '<p class="foot-note">Data tersimpan hanya di perangkat ini.</p></div>' +
     '</aside>' +
     '<div class="main">' +
     '<header class="topbar"><h1>' + esc(title) + '</h1>' +
-    '<span class="saved-pill" id="saved-pill">● Tersimpan di perangkat</span>' +
+    '<span class="saved-pill" id="saved-pill">● Tersimpan otomatis</span>' +
     '<div class="spacer"></div>' +
     (currentView === 'ujian'
-      ? '<button class="btn" data-action="export-word">📄 Ekspor Word</button>' +
-        '<button class="btn" data-action="print-key">🔑 Kunci Jawaban</button>' +
-        '<button class="btn primary" data-action="print-student">🖨️ Cetak / PDF</button>'
+      ? '<button class="btn" data-action="export-word">' + icon('doc', 19) + ' Ekspor Word</button>' +
+        '<button class="btn primary" data-action="print-student">' + icon('printer', 19) + ' Cetak PDF</button>'
       : '') +
     '</header>' +
     '<main class="content">' + viewHTML() + '</main>' +
@@ -959,20 +985,86 @@ function render() {
     NAV.map(
       (n) =>
         '<button class="' + (currentView === n.id ? 'active' : '') +
-        '" data-action="nav" data-view="' + n.id + '"><span class="ico">' + n.icon +
-        '</span>' + n.label.replace(' Sekolah', '').replace(' Acak', '') + '</button>'
+        '" data-action="nav" data-view="' + n.id + '"><span class="ico">' + icon(n.icon, 22) +
+        '</span>' + n.short + '</button>'
     ).join('') +
     '</nav>';
 }
 
 function viewHTML() {
   switch (currentView) {
+    case 'dashboard': return dashboardViewHTML();
     case 'kop': return kopViewHTML();
     case 'bank': return bankViewHTML();
     case 'paket': return paketViewHTML();
     case 'pengaturan': return settingsViewHTML();
     default: return ujianViewHTML();
   }
+}
+
+
+/* ----- Tampilan: Dashboard ----- */
+function examHasContent(exam) {
+  return Boolean(
+    exam.questions.length ||
+      [exam.judul, exam.mapel, exam.kelas, exam.semester, exam.tahunAjaran]
+        .some((v) => String(v || '').trim())
+  );
+}
+function kopHasContent(kop) {
+  return Boolean(
+    kop.logoKiri || kop.logoKanan ||
+      [kop.yayasan, kop.sekolah, kop.alamat, kop.telepon, kop.email, kop.website, kop.npsn]
+        .some((v) => String(v || '').trim())
+  );
+}
+function dashboardViewHTML() {
+  const exam = state.exam;
+  const hasExam = examHasContent(exam);
+  const stats = [
+    {icon: 'ujian', num: hasExam ? 1 : 0, label: 'Ujian', view: 'ujian'},
+    {icon: 'bank', num: state.bank.length, label: 'Bank Soal', view: 'bank'},
+    {
+      icon: 'kop',
+      num: state.kops.filter(kopHasContent).length,
+      label: 'Kop Sekolah',
+      view: 'kop',
+    },
+  ];
+  let html = '<div class="stat-grid">' + stats.map((st) =>
+    '<button class="stat-card" data-action="nav" data-view="' + st.view + '">' +
+    '<span class="stat-ico">' + icon(st.icon, 26) + '</span>' +
+    '<span class="stat-num">' + st.num + '</span>' +
+    '<span class="stat-label">' + st.label + '</span></button>'
+  ).join('') + '</div>';
+
+  html +=
+    '<section class="card dash-list"><div class="row" style="justify-content:space-between">' +
+    '<div><h2>Ujian Saya</h2><p class="hint">Ujian yang sedang Anda susun di perangkat ini.</p></div>' +
+    '<button class="btn primary" data-action="new-exam">＋ Buat Ujian Baru</button></div>' +
+    '<div style="height:16px"></div>';
+
+  if (!hasExam) {
+    html +=
+      '<div class="empty"><div class="big">📝</div><h3>Belum ada ujian</h3>' +
+      '<p>Buat ujian pertama Anda: atur kop sekolah, tambah soal,<br>lalu cetak atau ekspor ke Word.</p>' +
+      '<div style="height:16px"></div>' +
+      '<button class="btn primary" data-action="new-exam">＋ Buat Ujian Baru</button></div>';
+  } else {
+    const meta = [exam.mapel, exam.kelas ? 'Kelas ' + exam.kelas : '', exam.semester]
+      .filter(Boolean).join(' · ');
+    html +=
+      '<button class="exam-row" data-action="nav" data-view="ujian">' +
+      '<span class="exam-ico">' + icon('ujian', 24) + '</span>' +
+      '<span class="exam-main"><span class="exam-title">' +
+      esc(exam.judul || 'Ujian tanpa judul') + '</span>' +
+      '<span class="exam-meta">' + esc(meta || 'Belum ada keterangan') + '</span></span>' +
+      '<span class="badge">' + exam.questions.length + ' soal</span>' +
+      '<span class="badge gray">Skor ' + totalScore(exam) + '</span>' +
+      '<span class="exam-arrow">&rsaquo;</span></button>';
+  }
+  html += '</section>';
+  return html;
 }
 
 /* ----- Tampilan: Buat Ujian ----- */
@@ -1028,15 +1120,16 @@ function ujianViewHTML() {
     '</section>';
 
   html +=
-    '<section class="card"><h2>Tambah Soal</h2>' +
-    '<p class="hint">Pilih tipe soal. Soal otomatis terkelompok per tipe di lembar ujian.</p>' +
-    '<div style="height:12px"></div><div class="type-tabs">' +
+    '<div class="type-bar"><div class="type-tabs">' +
     TYPE_ORDER.map(
-      (t) =>
-        '<button class="type-tab" data-action="add-question" data-tipe="' + t + '">' +
-        TYPE_ICON[t] + ' ' + TYPE_LABEL[t] + '</button>'
+      (t, i) =>
+        '<button class="type-tab' + (i === 0 ? ' first' : '') +
+        '" data-action="add-question" data-tipe="' + t + '" title="Tambah soal ' +
+        TYPE_LABEL[t] + '">' + TYPE_ICON[t] + ' ' +
+        TYPE_LABEL[t].replace('Pilihan Ganda', 'Pilgan').replace('Esai / Uraian', 'Esai') +
+        '</button>'
     ).join('') +
-    '</div></section>';
+    '</div><p class="type-hint">Ketuk tipe soal untuk menambah soal baru.</p></div>';
 
   if (!exam.questions.length) {
     html +=
@@ -1062,17 +1155,25 @@ function ujianViewHTML() {
 
   html +=
     '<div class="preview-col"><div class="preview-head">' +
-    '<h2>👁️ Pratinjau ' + exam.paper + '</h2><span class="badge gray">Tampilan cetak soal</span>' +
+    '<span class="preview-eye">' + icon('eye', 24) + '</span>' +
+    '<div><h2>Pratinjau ' + exam.paper + '</h2>' +
+    '<div class="preview-sub">Tampilan cetak soal</div></div>' +
     '<div class="spacer" style="flex:1"></div>' +
-    '<button class="btn small" data-action="export-word">📄 Word</button>' +
-    '<button class="btn small primary" data-action="print-student">🖨️ Cetak</button></div>' +
+    '<div class="zoom-pill"><button data-action="preview-zoom" data-dir="-10" title="Perkecil">&minus;</button>' +
+    '<span>' + previewZoom + '%</span>' +
+    '<button data-action="preview-zoom" data-dir="10" title="Perbesar">+</button></div>' +
+    '<button class="btn small" data-action="print-key">Kunci</button></div>' +
     '<div class="preview-scroll" id="preview-scroll">' + previewHTML() + '</div></div>';
 
   html += '</div>'; // ujian-grid
   return html;
 }
 function previewHTML() {
-  return paperHTML(state.exam, activeKop(), makeVariant(state.exam, {}), 'student');
+  return (
+    '<div class="preview-zoom" style="width:' + previewZoom + '%">' +
+    paperHTML(state.exam, activeKop(), makeVariant(state.exam, {}), 'student') +
+    '</div>'
+  );
 }
 function refreshPreview() {
   const el = document.getElementById('preview-scroll');
@@ -1622,6 +1723,28 @@ const ACTIONS = {
     render();
     window.scrollTo({top: 0});
   },
+  'new-exam': () => {
+    if (
+      examHasContent(state.exam) &&
+      !confirm(
+        'Buat ujian baru? Ujian yang sedang disusun akan diganti. ' +
+          'Ekspor dulu ke Word/PDF bila masih diperlukan.'
+      )
+    ) {
+      return;
+    }
+    state.exam = blankExam();
+    expandedQid = null;
+    packages = [];
+    currentView = 'ujian';
+    saveState();
+    render();
+    window.scrollTo({top: 0});
+  },
+  'preview-zoom': (el) => {
+    previewZoom = Math.min(140, Math.max(60, previewZoom + Number(el.dataset.dir)));
+    render();
+  },
   'add-question': (el) => {
     const q = blankQuestion(el.dataset.tipe);
     q.labels.mapel = state.exam.mapel || '';
@@ -1883,7 +2006,7 @@ const ACTIONS = {
     packages = [];
     bankSelected.clear();
     expandedQid = null;
-    currentView = 'ujian';
+    currentView = 'dashboard';
     saveState();
     render();
     toast('Semua data dihapus. Aplikasi kembali kosong.');
